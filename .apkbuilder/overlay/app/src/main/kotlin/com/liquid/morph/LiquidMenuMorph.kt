@@ -802,6 +802,11 @@ class MorphMenuState {
     val isClosed: Boolean get() = phase == Phase.Closed
     val isOpen: Boolean get() = phase == Phase.Open
 
+    private var reversing = false
+
+    /** a tap outside may close the menu: when it is fully open, or while it is still opening. */
+    val canClose: Boolean get() = (phase == Phase.Open || phase == Phase.Opening) && !reversing
+
     suspend fun open(anchorInRoot: Rect) {
         if (phase != Phase.Closed) return
         anchor = anchorInRoot
@@ -809,8 +814,25 @@ class MorphMenuState {
     }
 
     suspend fun close() {
-        if (phase != Phase.Open) return
-        play(false)
+        when {
+            reversing -> return
+            phase == Phase.Open -> play(false)
+            phase == Phase.Opening -> reverseOpening()
+            else -> return
+        }
+    }
+
+    /** closed while still opening: play the opening backwards from exactly where it reached (no jump). */
+    private suspend fun reverseOpening() {
+        reversing = true
+        try {
+            val from = clock.value
+            val ms = (from * 1000 * MORPH_SLOWDOWN).toInt().coerceAtLeast(1)
+            clock.animateTo(0f, tween(ms, easing = LinearEasing))   // also cancels the opening animation
+            phase = Phase.Closed
+        } finally {
+            reversing = false
+        }
     }
 
     private suspend fun play(opening: Boolean) {
@@ -902,7 +924,7 @@ fun MorphMenuOverlay(
     content: @Composable (run: (() -> Unit) -> Unit) -> Unit,
 ) {
     if (state.isClosed) return
-    BackHandler(enabled = state.isOpen, onBack = onClose)
+    BackHandler(enabled = state.canClose, onBack = onClose)
     // tells the real button it may hide: the overlay is on screen now
     SideEffect { state.overlayDrawn = true }
     DisposableEffect(state) { onDispose { state.overlayDrawn = false } }
@@ -940,8 +962,8 @@ fun MorphMenuOverlay(
 
             // scrim: open -> tap outside closes; opening/closing -> swallow touches
             Box(
-                Modifier.fillMaxSize().pointerInput(state.isOpen) {
-                    detectTapGestures { if (state.isOpen) onClose() }
+                Modifier.fillMaxSize().pointerInput(state.canClose) {
+                    detectTapGestures { if (state.canClose) onClose() }
                 }
             )
 
