@@ -817,10 +817,14 @@ class MorphMenuState {
         val total = if (opening) OPEN_T else CLOSE_T
         clock.snapTo(0f)                       // reset first, then switch phase (no stale frame)
         phase = if (opening) Phase.Opening else Phase.Closing
-        clock.animateTo(total, tween((total * 1000).toInt(), easing = LinearEasing))
+        // same keyframes, same curve - only played MORPH_SLOWDOWN times slower
+        clock.animateTo(total, tween((total * 1000 * MORPH_SLOWDOWN).toInt(), easing = LinearEasing))
         phase = if (opening) Phase.Open else Phase.Closed
     }
 }
+
+/** 1.0 = original speed, 1.5 = 50% slower, 2.0 = twice as slow. Change this one number to taste. */
+const val MORPH_SLOWDOWN = 1.5f
 
 private fun mix(p: Float, q: Float, g: Float) = p + (q - p) * g
 
