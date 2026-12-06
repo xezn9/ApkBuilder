@@ -824,7 +824,7 @@ class MorphMenuState {
 }
 
 /** 1.0 = original speed, 1.5 = 50% slower, 2.0 = twice as slow. Change this one number to taste. */
-const val MORPH_SLOWDOWN = 1.5f
+const val MORPH_SLOWDOWN = 1.8f
 
 private fun mix(p: Float, q: Float, g: Float) = p + (q - p) * g
 
